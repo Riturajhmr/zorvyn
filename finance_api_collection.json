@@ -1,0 +1,475 @@
+{
+  "info": {
+    "_postman_id": "f7a2c4b1-9e3d-4f8a-b2c1-0d5e6f7a8b9c",
+    "name": "Finance Data API",
+    "description": "Finance Data Processing & Access Control API (v1).\n\n**Auth:** Run **Login** first. The test script saves the JWT to the collection variable `token` (from `response.data.token`). All other folders use **Bearer {{token}}**.\n\n**Variables:** Set `base_url` (default `http://localhost:5000/api/v1`). Optionally set `user_id` and `record_id` from list responses for chained requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000/api/v1"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": ""
+    },
+    {
+      "key": "record_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const token = json && json.data && json.data.token ? json.data.token : (json && json.token);",
+                  "if (token) {",
+                  "  pm.collectionVariables.set('token', token);",
+                  "  console.log('Collection variable token updated');",
+                  "} else {",
+                  "  console.warn('No token in response; expected data.token');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"ChangeMe123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login"
+            },
+            "description": "Public. Rate limited (10 / 15 min per IP). Sample body matches default seed admin; adjust credentials as needed."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "User Management",
+      "description": "Requires **admin** role. Inherits Bearer {{token}} from this folder.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users?page=1&limit=20",
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Paginated list of active (non–soft-deleted) users."
+          },
+          "response": []
+        },
+        {
+          "name": "Create user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Analyst\",\n  \"email\": \"analyst@example.com\",\n  \"password\": \"Password123!\",\n  \"role\": \"analyst\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get user by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}"
+            },
+            "description": "Set collection variable `user_id` to a 24-char hex ObjectId (e.g. from List users)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update user",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Soft delete user",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update user status (transaction)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}/status"
+            },
+            "description": "Requires MongoDB replica set for transactions."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Finance Records",
+      "description": "Read: viewer+. Write: analyst/admin. Bearer {{token}}.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "List records (pagination)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/finance/records?page=1&limit=20",
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List records (filters: category, type, search, dates)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/finance/records?category=food&type=expense&search=grocery&from=2024-01-01&to=2025-12-31&page=1&limit=20",
+              "query": [
+                {
+                  "key": "category",
+                  "value": "food",
+                  "description": "Exact match on category"
+                },
+                {
+                  "key": "type",
+                  "value": "expense",
+                  "description": "income | expense"
+                },
+                {
+                  "key": "search",
+                  "value": "grocery",
+                  "description": "Case-insensitive regex on category + description (notes)"
+                },
+                {
+                  "key": "from",
+                  "value": "2024-01-01",
+                  "description": "ISO date — filter record date >="
+                },
+                {
+                  "key": "to",
+                  "value": "2025-12-31",
+                  "description": "ISO date — filter record date <="
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Example: `?category=food&type=expense`. **userId** (admin only) can be added to scope by owner."
+          },
+          "response": []
+        },
+        {
+          "name": "List records (admin: scope by userId)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/finance/records?userId={{user_id}}&page=1&limit=20",
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{user_id}}",
+                  "description": "Query param name is userId (24-char hex)"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Replace query key value with a real ObjectId; param name must be **userId** (not user_id)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get record by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/finance/records/{{record_id}}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create record",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 49.99,\n  \"type\": \"expense\",\n  \"category\": \"food\",\n  \"date\": \"2025-04-06T12:00:00.000Z\",\n  \"description\": \"Lunch\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/finance/records"
+            },
+            "description": "Analyst/Admin. Optional **userId** in body for admin assigning owner."
+          },
+          "response": []
+        },
+        {
+          "name": "Update record",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 59.99,\n  \"description\": \"Updated note\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/finance/records/{{record_id}}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete record",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/finance/records/{{record_id}}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "description": "Viewer / Analyst / Admin. Bearer {{token}}.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Dashboard summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/finance/dashboard/summary?from=2024-01-01&to=2025-12-31",
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2024-01-01",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "2025-12-31",
+                  "disabled": true
+                },
+                {
+                  "key": "userId",
+                  "value": "{{user_id}}",
+                  "disabled": true,
+                  "description": "Admin only — enable and set valid ObjectId"
+                }
+              ]
+            },
+            "description": "Returns **totalIncome**, **totalExpense**, **netBalance** (single aggregation with `$facet`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Monthly trends",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/finance/dashboard/monthly-trends",
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2024-01-01",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "2025-12-31",
+                  "disabled": true
+                },
+                {
+                  "key": "userId",
+                  "value": "{{user_id}}",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
